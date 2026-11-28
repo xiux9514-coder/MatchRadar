@@ -1,4 +1,3 @@
-
 name: Build Android APK
 
 on:
@@ -15,6 +14,7 @@ jobs:
       - name: Extract project
         run: |
           ZIP="$(find . -maxdepth 1 -name '*.zip' | head -n 1)"
+          test -n "$ZIP" || (echo "No project ZIP found"; exit 1)
           mkdir project
           unzip -q "$ZIP" -d project
 
@@ -25,10 +25,8 @@ jobs:
 
       - uses: android-actions/setup-android@v3
         with:
-          packages: |
-            platform-tools
-            platforms;android-35
-            build-tools;35.0.0
+          packages: "platform-tools,platforms;android-35,build-tools;35.0.0"
+
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.10.2'
@@ -41,3 +39,4 @@ jobs:
         with:
           name: MatchRadar-debug-apk
           path: project/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error

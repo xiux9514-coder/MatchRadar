@@ -47,8 +47,12 @@ public class MainActivity extends Activity {
         ScrollView sc=new ScrollView(this);sc.setFillViewport(true);sc.setBackgroundColor(bg);sc.setClipToPadding(false);root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setPadding(dp(18),dp(14),dp(18),dp(28));sc.addView(root);setContentView(sc);build();
     }
     private void build(){
-        TextView brand=text("赛事雷达",29,white,true);root.addView(brand);
-        TextView sub=text("MATCH RADAR   ·   LOL ESPORTS   ·   FOOTBALL",10,muted,false);sub.setLetterSpacing(.07f);LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-1,-2);sp.topMargin=dp(3);root.addView(sub,sp);
+        LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);root.addView(header);
+        LinearLayout brandBlock=new LinearLayout(this);brandBlock.setOrientation(LinearLayout.VERTICAL);header.addView(brandBlock,new LinearLayout.LayoutParams(0,-2,1));
+        TextView brand=text("赛事雷达",29,white,true);brandBlock.addView(brand);
+        TextView sub=text("MATCH RADAR   ·   LOL ESPORTS   ·   FOOTBALL",10,muted,false);sub.setLetterSpacing(.07f);LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-1,-2);sp.topMargin=dp(3);brandBlock.addView(sub,sp);
+        ShirohaMascotView mascot=new ShirohaMascotView(this);LinearLayout.LayoutParams mascotParams=new LinearLayout.LayoutParams(dp(66),dp(72));mascotParams.leftMargin=dp(8);header.addView(mascot,mascotParams);
+        mascot.setOnClickListener(v->new android.app.AlertDialog.Builder(MainActivity.this).setMessage("烦色特！").setPositiveButton("好吧", (dialog,which)->dialog.dismiss()).show());
         LinearLayout monthBar=new LinearLayout(this);monthBar.setGravity(Gravity.CENTER_VERTICAL);monthBar.setPadding(0,dp(22),0,dp(12));root.addView(monthBar);
         Button prev=navButton("‹");monthBar.addView(prev,new LinearLayout.LayoutParams(dp(44),dp(44)));
         LinearLayout monthNames=new LinearLayout(this);monthNames.setOrientation(LinearLayout.VERTICAL);monthNames.setGravity(Gravity.CENTER);monthBar.addView(monthNames,new LinearLayout.LayoutParams(0,-2,1));

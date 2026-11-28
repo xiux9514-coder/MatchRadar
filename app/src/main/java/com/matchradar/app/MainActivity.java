@@ -34,6 +34,7 @@ import java.time.ZoneId;
 public class MainActivity extends Activity {
     private final int bg=Color.rgb(8,15,29), surface=Color.rgb(17,29,49), tile=Color.rgb(23,39,64), tileAlt=Color.rgb(27,45,72), white=Color.rgb(239,245,255), muted=Color.rgb(143,161,188), blue=Color.rgb(59,139,239), cyan=Color.rgb(64,198,218), line=Color.rgb(38,56,82);
     private YearMonth month=YearMonth.now();
+    private LocalDate weekStart=LocalDate.now().minusDays(LocalDate.now().getDayOfWeek().getValue()-1);
     private LocalDate selected=LocalDate.now();
     private String filter="全部";
     private LinearLayout root, eventList, filters;
@@ -60,7 +61,7 @@ public class MainActivity extends Activity {
         LinearLayout brandBlock=new LinearLayout(this);brandBlock.setOrientation(LinearLayout.VERTICAL);header.addView(brandBlock,new LinearLayout.LayoutParams(0,-2,1));
         TextView brand=text("赛事雷达",29,white,true);brandBlock.addView(brand);
         TextView sub=text("MATCH RADAR   ·   LOL ESPORTS   ·   FOOTBALL",10,muted,false);sub.setLetterSpacing(.07f);LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-1,-2);sp.topMargin=dp(3);brandBlock.addView(sub,sp);
-        ImageView mascot=new ImageView(this);mascot.setImageResource(R.drawable.shiroha_avatar_chibi);mascot.setScaleType(ImageView.ScaleType.FIT_CENTER);mascot.setAdjustViewBounds(true);mascot.setVisibility(View.VISIBLE);mascot.setMinimumWidth(dp(76));mascot.setMinimumHeight(dp(82));mascot.setContentDescription("鸣濑白羽，点击互动");LinearLayout.LayoutParams mascotParams=new LinearLayout.LayoutParams(dp(76),dp(82));mascotParams.leftMargin=dp(8);header.addView(mascot,mascotParams);
+        ImageView mascot=new ImageView(this);mascot.setImageResource(R.drawable.shiroha_avatar_chibi);mascot.setBackground(round(Color.rgb(220,228,248),18));mascot.setPadding(dp(3),dp(3),dp(3),dp(3));mascot.setScaleType(ImageView.ScaleType.FIT_CENTER);mascot.setAdjustViewBounds(true);mascot.setVisibility(View.VISIBLE);mascot.setMinimumWidth(dp(76));mascot.setMinimumHeight(dp(82));mascot.setContentDescription("鸣濑白羽，点击互动");LinearLayout.LayoutParams mascotParams=new LinearLayout.LayoutParams(dp(76),dp(82));mascotParams.leftMargin=dp(8);header.addView(mascot,mascotParams);
         mascot.setOnClickListener(v->new android.app.AlertDialog.Builder(MainActivity.this).setMessage("烦色特！").setPositiveButton("好吧", (dialog,which)->dialog.dismiss()).show());
         LinearLayout monthBar=new LinearLayout(this);monthBar.setGravity(Gravity.CENTER_VERTICAL);monthBar.setPadding(0,dp(12),0,dp(8));root.addView(monthBar);
         Button prev=navButton("‹");monthBar.addView(prev,new LinearLayout.LayoutParams(dp(40),dp(40)));
@@ -68,11 +69,12 @@ public class MainActivity extends Activity {
         monthTitle=text("",20,white,true);monthTitle.setGravity(Gravity.CENTER);monthNames.addView(monthTitle);
         monthCaption=text("赛事日历 · 本地时间",9,muted,false);monthCaption.setGravity(Gravity.CENTER);LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2);cp.topMargin=dp(2);monthNames.addView(monthCaption,cp);
         Button next=navButton("›");monthBar.addView(next,new LinearLayout.LayoutParams(dp(40),dp(40)));
-        prev.setOnClickListener(v->changeMonth(-1));next.setOnClickListener(v->changeMonth(1));
+        prev.setOnClickListener(v->changeWeek(-1));next.setOnClickListener(v->changeWeek(1));
         LinearLayout calendarCard=new LinearLayout(this);calendarCard.setOrientation(LinearLayout.VERTICAL);calendarCard.setPadding(dp(8),dp(7),dp(8),dp(7));calendarCard.setBackground(round(surface,18));root.addView(calendarCard);
         GridLayout week=new GridLayout(this);week.setColumnCount(7);calendarCard.addView(week);
-        String[] days={"日","一","二","三","四","五","六"};for(String d:days){TextView t=text(d,11,muted,true);t.setGravity(Gravity.CENTER);GridLayout.LayoutParams p=new GridLayout.LayoutParams();p.width=0;p.height=dp(23);p.columnSpec=GridLayout.spec(GridLayout.UNDEFINED,1f);week.addView(t,p);}
+        String[] days={"一","二","三","四","五","六","日"};for(String d:days){TextView t=text(d,11,muted,true);t.setGravity(Gravity.CENTER);GridLayout.LayoutParams p=new GridLayout.LayoutParams();p.width=0;p.height=dp(23);p.columnSpec=GridLayout.spec(GridLayout.UNDEFINED,1f);week.addView(t,p);}
         calendar=new GridLayout(this);calendar.setColumnCount(7);calendar.setUseDefaultMargins(false);calendarCard.addView(calendar);renderCalendar();
+        calendarCard.setOnTouchListener(new View.OnTouchListener(){float downX,downY;@Override public boolean onTouch(View v,android.view.MotionEvent e){if(e.getAction()==android.view.MotionEvent.ACTION_DOWN){downX=e.getX();downY=e.getY();return true;}if(e.getAction()==android.view.MotionEvent.ACTION_UP){float dx=e.getX()-downX,dy=e.getY()-downY;if(Math.abs(dx)>dp(48)&&Math.abs(dx)>Math.abs(dy)*1.3f){changeWeek(dx<0?1:-1);return true;}return false;}return true;}});
         LinearLayout legend=new LinearLayout(this);legend.setGravity(Gravity.CENTER_VERTICAL);legend.setPadding(dp(4),dp(6),dp(4),dp(1));calendarCard.addView(legend);
         View todayDot=new View(this);todayDot.setBackground(round(cyan,8));legend.addView(todayDot,new LinearLayout.LayoutParams(dp(5),dp(5)));TextView todayLabel=text("今天",9,muted,false);LinearLayout.LayoutParams tl=new LinearLayout.LayoutParams(-2,-2);tl.leftMargin=dp(5);legend.addView(todayLabel,tl);
         TextView selectedLabel=text("蓝色为当前选中日期",9,muted,false);selectedLabel.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);legend.addView(selectedLabel,new LinearLayout.LayoutParams(0,dp(16),1));
@@ -86,20 +88,29 @@ public class MainActivity extends Activity {
         dataStatus=text("正在同步赛事…",11,muted,false);dataStatus.setGravity(Gravity.CENTER);dataStatus.setPadding(0,dp(14),0,0);root.addView(dataStatus);
         refreshAll();
     }
-    private void changeMonth(int amount){month=month.plusMonths(amount);selected=month.atDay(Math.min(selected.getDayOfMonth(),month.lengthOfMonth()));renderCalendar();renderSelected();}
+    private void changeWeek(int amount){
+        weekStart=weekStart.plusWeeks(amount);selected=weekStart.plusDays(Math.min(6,selected.getDayOfWeek().getValue()-1));
+        month=YearMonth.from(selected);renderCalendar();renderSelected();
+    }
     private void renderCalendar(){
-        monthTitle.setText(month.getYear()+"年 "+month.getMonthValue()+"月");calendar.removeAllViews();
-        int offset=month.atDay(1).getDayOfWeek().getValue()%7;int cells=((offset+month.lengthOfMonth()+6)/7)*7;
-        for(int i=0;i<cells;i++){
-            int day=i-offset+1;boolean valid=day>0&&day<=month.lengthOfMonth();
-            LinearLayout cell=new LinearLayout(this);cell.setGravity(Gravity.CENTER);cell.setOrientation(LinearLayout.VERTICAL);cell.setPadding(dp(1),dp(3),dp(1),dp(2));
-            LocalDate date=valid?month.atDay(day):null;boolean isSelected=valid&&date.equals(selected);boolean isToday=valid&&date.equals(LocalDate.now());
-            cell.setBackground(round(isSelected?blue:tile,10));
-            if(valid){TextView n=text(String.valueOf(day),12,isSelected?Color.WHITE:white,isSelected||isToday);n.setGravity(Gravity.CENTER);cell.addView(n);
-                View marker=new View(this);marker.setBackground(round(hasMatchOn(date)?cyan:(isToday?Color.rgb(52,190,205):(isSelected?Color.WHITE:tile)),8));LinearLayout.LayoutParams mp=new LinearLayout.LayoutParams(dp(4),dp(4));mp.topMargin=dp(2);cell.addView(marker,mp);
-                cell.setOnClickListener(v->{selected=date;renderCalendar();renderSelected();});
-            }else{cell.setBackgroundColor(Color.TRANSPARENT);}
-            GridLayout.LayoutParams p=new GridLayout.LayoutParams();p.width=0;p.height=dp(37);p.columnSpec=GridLayout.spec(i%7,1f);p.setMargins(dp(1),dp(1),dp(1),dp(1));calendar.addView(cell,p);
+        LocalDate weekEnd=weekStart.plusDays(6);
+        monthTitle.setText(weekStart.getMonthValue()==weekEnd.getMonthValue()?
+            weekStart.getYear()+"年 "+weekStart.getMonthValue()+"月":
+            weekStart.getMonthValue()+"月 / "+weekEnd.getMonthValue()+"月");
+        monthCaption.setText(weekStart.format(DateTimeFormatter.ofPattern("M月d日"))+" — "+weekEnd.format(DateTimeFormatter.ofPattern("M月d日"))+"  ·  左右滑动切换周");
+        calendar.removeAllViews();
+        for(int i=0;i<7;i++){
+            LocalDate date=weekStart.plusDays(i);
+            boolean isSelected=date.equals(selected),isToday=date.equals(LocalDate.now());
+            LinearLayout cell=new LinearLayout(this);cell.setGravity(Gravity.CENTER);cell.setOrientation(LinearLayout.VERTICAL);
+            cell.setPadding(dp(1),dp(5),dp(1),dp(4));cell.setBackground(round(isSelected?blue:tile,10));
+            TextView n=text(String.valueOf(date.getDayOfMonth()),17,isSelected?Color.WHITE:white,isSelected||isToday);
+            n.setGravity(Gravity.CENTER);cell.addView(n);
+            View marker=new View(this);marker.setBackground(round(hasMatchOn(date)?cyan:(isToday?Color.rgb(52,190,205):(isSelected?Color.WHITE:tile)),8));
+            LinearLayout.LayoutParams mp=new LinearLayout.LayoutParams(dp(5),dp(5));mp.topMargin=dp(5);cell.addView(marker,mp);
+            cell.setOnClickListener(v->{selected=date;month=YearMonth.from(date);renderCalendar();renderSelected();});
+            GridLayout.LayoutParams p=new GridLayout.LayoutParams();p.width=0;p.height=dp(56);
+            p.columnSpec=GridLayout.spec(i,1f);p.setMargins(dp(1),dp(1),dp(1),dp(1));calendar.addView(cell,p);
         }
     }
     private void refreshFilters(){for(int i=0;i<filters.getChildCount();i++){TextView c=(TextView)filters.getChildAt(i);c.setBackground(round(c.getText().toString().equals(filter)?blue:tileAlt,24));}}
@@ -160,6 +171,7 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2);cp.bottomMargin=dp(9);eventList.addView(card,cp);
         boolean football=!m.league.startsWith("英雄联盟");
         String stateLabel="in".equals(m.state)?"● 直播中":"post".equals(m.state)?"已结束":m.status;
+        if("in".equals(m.state)){card.setBackground(round(Color.rgb(20,53,62),16));View liveStripe=new View(this);liveStripe.setBackground(round(Color.rgb(74,230,170),3));LinearLayout.LayoutParams stripe=new LinearLayout.LayoutParams(-1,dp(3));stripe.bottomMargin=dp(9);card.addView(liveStripe,stripe);}
         TextView league=text(m.league+"  ·  "+stateLabel,11,"in".equals(m.state)?Color.rgb(88,221,160):cyan,true);card.addView(league);
         if(football){
             LinearLayout scoreRow=new LinearLayout(this);scoreRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -167,7 +179,7 @@ public class MainActivity extends Activity {
             TextView home=text(m.home,13,white,true);home.setGravity(Gravity.CENTER);scoreRow.addView(home,new LinearLayout.LayoutParams(0,-2,1));
             boolean hasScore=!("pre".equals(m.state))&&!m.homeScore.isEmpty()&&!m.awayScore.isEmpty();
             TextView score=text(hasScore?m.homeScore+" : "+m.awayScore:"VS",hasScore?22:16,hasScore?Color.WHITE:muted,true);
-            score.setGravity(Gravity.CENTER);score.setMinWidth(dp(86));scoreRow.addView(score,new LinearLayout.LayoutParams(dp(90),-2));
+            score.setGravity(Gravity.CENTER);score.setMinWidth(dp(86));if("in".equals(m.state))score.setTextColor(Color.rgb(95,239,175));scoreRow.addView(score,new LinearLayout.LayoutParams(dp(90),-2));
             TextView away=text(m.away,13,white,true);away.setGravity(Gravity.CENTER);scoreRow.addView(away,new LinearLayout.LayoutParams(0,-2,1));
         }else{
             TextView teams=text(m.title(),15,white,true);teams.setPadding(0,dp(7),0,dp(6));card.addView(teams);

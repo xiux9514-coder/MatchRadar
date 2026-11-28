@@ -7,10 +7,13 @@ import org.json.JSONObject;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -28,28 +31,33 @@ public final class FootballScheduleService {
     private FootballScheduleService(){}
     public static void load(Callback callback){
         EXEC.execute(()->{
-            try {
-                List<Match> all=new ArrayList<>();
-                LocalDate today=LocalDate.now();
-                String dates=today.format(DateTimeFormatter.BASIC_ISO_DATE)+"-"+today.plusDays(30).format(DateTimeFormatter.BASIC_ISO_DATE);
-                loadLeague("eng.1","英超",dates,all);
-                loadLeague("esp.1","西甲",dates,all);
-                MAIN.post(()->callback.onLoaded(all,"ESPN公开赛程"));
-            } catch(Exception e){MAIN.post(()->callback.onError("暂时无法获取足球赛程，请检查网络后重试"));}
+            List<Match> all=new ArrayList<>(); List<String> errors=new ArrayList<>();
+            YearMonth first=YearMonth.now(ZoneId.systemDefault());
+            YearMonth second=first.plusMonths(1);
+            for(String[] league:new String[][]{{"eng.1","英超"},{"esp.1","西甲"}}){
+                for(YearMonth month:new YearMonth[]{first,second}){
+                    try { loadLeague(league[0],league[1],month.format(DateTimeFormatter.ofPattern("yyyyMM")),all); }
+                    catch(Exception e){errors.add(league[1]+" "+month+": "+e.getClass().getSimpleName());}
+                }
+            }
+            Set<String> ids=new HashSet<>();List<Match> unique=new ArrayList<>();
+            for(Match m:all)if(ids.add(m.id))unique.add(m);
+            if(unique.isEmpty()&&!errors.isEmpty())MAIN.post(()->callback.onError("赛程源暂时不可用（"+String.join("、",errors)+"），请稍后重试"));
+            else {String msg="ESPN赛程 · 原始 "+unique.size()+" 场";if(!errors.isEmpty())msg+=" · 部分赛程源暂不可用";List<Match> result=unique;MAIN.post(()->callback.onLoaded(result,msg));}
         });
     }
-    private static void loadLeague(String league,String label,String dates,List<Match> out)throws Exception{
-        URL url=new URL("https://site.api.espn.com/apis/site/v2/sports/soccer/"+league+"/scoreboard?dates="+dates+"&limit=100");
-        HttpURLConnection c=(HttpURLConnection)url.openConnection();c.setRequestMethod("GET");c.setConnectTimeout(12000);c.setReadTimeout(12000);c.setRequestProperty("User-Agent","MatchRadar-Android/0.3");
+    private static void loadLeague(String league,String label,String month,List<Match> out)throws Exception{
+        URL url=new URL("https://site.api.espn.com/apis/site/v2/sports/soccer/"+league+"/scoreboard?dates="+month+"&limit=500");
+        HttpURLConnection c=(HttpURLConnection)url.openConnection();c.setRequestMethod("GET");c.setConnectTimeout(15000);c.setReadTimeout(15000);c.setRequestProperty("User-Agent","MatchRadar-Android/0.4");
         try{
             int code=c.getResponseCode();if(code<200||code>=300)throw new Exception("HTTP "+code);
-            java.io.InputStream in=c.getInputStream();java.io.ByteArrayOutputStream outBytes=new java.io.ByteArrayOutputStream();byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1)outBytes.write(buf,0,n);
-            JSONObject root=new JSONObject(outBytes.toString("UTF-8"));JSONArray events=root.optJSONArray("events");if(events==null)return;
+            java.io.InputStream in=c.getInputStream();java.io.ByteArrayOutputStream bytes=new java.io.ByteArrayOutputStream();byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1)bytes.write(buf,0,n);
+            JSONObject root=new JSONObject(bytes.toString("UTF-8"));JSONArray events=root.optJSONArray("events");if(events==null)return;
             for(int i=0;i<events.length();i++){
                 JSONObject e=events.optJSONObject(i);if(e==null)continue;JSONArray comps=e.optJSONArray("competitions");if(comps==null||comps.length()==0)continue;
                 JSONObject comp=comps.optJSONObject(0);JSONArray teams=comp==null?null:comp.optJSONArray("competitors");if(teams==null||teams.length()<2)continue;
-                String home="",away="";for(int j=0;j<teams.length();j++){JSONObject team=teams.optJSONObject(j);JSONObject t=team==null?null:team.optJSONObject("team");String name=t==null?"未知球队":t.optString("displayName","未知球队");if("home".equals(team.optString("homeAway")))home=name;else away=name;}
-                String date=e.optString("date","");long millis=java.time.Instant.parse(date).toEpochMilli();String id=e.optString("id",league+"-"+millis);
+                String home="",away="";for(int j=0;j<teams.length();j++){JSONObject team=teams.optJSONObject(j);if(team==null)continue;JSONObject t=team.optJSONObject("team");String name=t==null?"未知球队":t.optString("displayName","未知球队");if("home".equals(team.optString("homeAway")))home=name;else if("away".equals(team.optString("homeAway")))away=name;}
+                String date=e.optString("date","");if(date.isEmpty())continue;long millis=java.time.Instant.parse(date).toEpochMilli();String id=e.optString("id",league+"-"+millis);
                 String status="未开始";JSONObject st=e.optJSONObject("status");if(st!=null){JSONObject type=st.optJSONObject("type");if(type!=null)status=type.optString("shortDetail",type.optString("description","未开始"));}
                 out.add(new Match(id,label,home,away,status,millis));
             }

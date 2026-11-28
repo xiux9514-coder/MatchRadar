@@ -43,6 +43,8 @@ public class MainActivity extends Activity {
     private TextView dataStatus;
     private TextView refreshButton;
     private boolean refreshInProgress=false;
+    private final android.os.Handler liveHandler=new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable liveTick=new Runnable(){@Override public void run(){boolean live=false;for(FootballScheduleService.Match m:footballMatches)if("in".equals(m.state)){live=true;break;}if(live&&!refreshInProgress)refreshAll();liveHandler.postDelayed(this,60000);}};
     private int refreshTasks=0;
     private String footballStatus="足球赛程待同步", lolStatus="英雄联盟赛程待同步";
     private String lastRefreshText="尚未刷新";
@@ -51,6 +53,8 @@ public class MainActivity extends Activity {
         if(Build.VERSION.SDK_INT>=33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED) requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},10);
         ScrollView sc=new ScrollView(this);sc.setFillViewport(true);sc.setBackgroundColor(bg);sc.setClipToPadding(false);root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setPadding(dp(18),dp(14),dp(18),dp(28));sc.addView(root);setContentView(sc);build();
     }
+    @Override protected void onResume(){super.onResume();liveHandler.removeCallbacks(liveTick);liveHandler.postDelayed(liveTick,60000);}
+    @Override protected void onPause(){liveHandler.removeCallbacks(liveTick);super.onPause();}
     private void build(){
         LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);root.addView(header);
         LinearLayout brandBlock=new LinearLayout(this);brandBlock.setOrientation(LinearLayout.VERTICAL);header.addView(brandBlock,new LinearLayout.LayoutParams(0,-2,1));

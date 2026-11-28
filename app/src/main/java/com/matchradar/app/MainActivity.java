@@ -56,7 +56,7 @@ public class MainActivity extends Activity {
         LinearLayout brandBlock=new LinearLayout(this);brandBlock.setOrientation(LinearLayout.VERTICAL);header.addView(brandBlock,new LinearLayout.LayoutParams(0,-2,1));
         TextView brand=text("赛事雷达",29,white,true);brandBlock.addView(brand);
         TextView sub=text("MATCH RADAR   ·   LOL ESPORTS   ·   FOOTBALL",10,muted,false);sub.setLetterSpacing(.07f);LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-1,-2);sp.topMargin=dp(3);brandBlock.addView(sub,sp);
-        ImageView mascot=new ImageView(this);mascot.setImageResource(R.drawable.shiroha_avatar_chibi);mascot.setScaleType(ImageView.ScaleType.FIT_CENTER);mascot.setAdjustViewBounds(true);mascot.setVisibility(View.VISIBLE);LinearLayout.LayoutParams mascotParams=new LinearLayout.LayoutParams(dp(76),dp(82));mascotParams.leftMargin=dp(8);header.addView(mascot,mascotParams);
+        ImageView mascot=new ImageView(this);mascot.setImageResource(R.drawable.shiroha_avatar_192);mascot.setScaleType(ImageView.ScaleType.FIT_CENTER);mascot.setAdjustViewBounds(true);mascot.setVisibility(View.VISIBLE);LinearLayout.LayoutParams mascotParams=new LinearLayout.LayoutParams(dp(76),dp(82));mascotParams.leftMargin=dp(8);header.addView(mascot,mascotParams);
         mascot.setOnClickListener(v->new android.app.AlertDialog.Builder(MainActivity.this).setMessage("烦色特！").setPositiveButton("好吧", (dialog,which)->dialog.dismiss()).show());
         LinearLayout monthBar=new LinearLayout(this);monthBar.setGravity(Gravity.CENTER_VERTICAL);monthBar.setPadding(0,dp(12),0,dp(8));root.addView(monthBar);
         Button prev=navButton("‹");monthBar.addView(prev,new LinearLayout.LayoutParams(dp(40),dp(40)));
@@ -150,7 +150,36 @@ public class MainActivity extends Activity {
     }
     private boolean hasMatchOn(LocalDate date){for(FootballScheduleService.Match m:footballMatches)if(Instant.ofEpochMilli(m.kickoff).atZone(ZoneId.systemDefault()).toLocalDate().equals(date))return true;return false;}
     private boolean isTargetClub(FootballScheduleService.Match m){String all=(m.home+" "+m.away).toLowerCase(Locale.ROOT);if("英超".equals(m.league)){String[] clubs={"arsenal","chelsea","liverpool","manchester city","man city","manchester united","man united","tottenham","spurs"};for(String club:clubs)if(all.contains(club))return true;return false;}return all.contains("real madrid")||all.contains("barcelona");}
-    private void addMatchCard(FootballScheduleService.Match m){LinearLayout card=new LinearLayout(this);card.setOrientation(LinearLayout.VERTICAL);card.setPadding(dp(15),dp(13),dp(15),dp(13));card.setBackground(round(surface,16));LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2);cp.bottomMargin=dp(9);eventList.addView(card,cp);TextView league=text(m.league+"  ·  "+m.status,11,cyan,true);card.addView(league);TextView teams=text(m.title(),15,white,true);teams.setPadding(0,dp(7),0,dp(6));card.addView(teams);String time=DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneId.systemDefault()).format(Instant.ofEpochMilli(m.kickoff));card.addView(text("本地开赛时间  "+time,12,muted,false));}
+    private void addMatchCard(FootballScheduleService.Match m){
+        LinearLayout card=new LinearLayout(this);card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(15),dp(13),dp(15),dp(13));card.setBackground(round(surface,16));
+        LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2);cp.bottomMargin=dp(9);eventList.addView(card,cp);
+        boolean football=!m.league.startsWith("英雄联盟");
+        String stateLabel="in".equals(m.state)?"● 直播中":"post".equals(m.state)?"已结束":m.status;
+        TextView league=text(m.league+"  ·  "+stateLabel,11,"in".equals(m.state)?Color.rgb(88,221,160):cyan,true);card.addView(league);
+        if(football){
+            LinearLayout scoreRow=new LinearLayout(this);scoreRow.setGravity(Gravity.CENTER_VERTICAL);
+            LinearLayout.LayoutParams sr=new LinearLayout.LayoutParams(-1,-2);sr.topMargin=dp(10);sr.bottomMargin=dp(9);card.addView(scoreRow,sr);
+            TextView home=text(m.home,13,white,true);home.setGravity(Gravity.CENTER);scoreRow.addView(home,new LinearLayout.LayoutParams(0,-2,1));
+            boolean hasScore=!("pre".equals(m.state))&&!m.homeScore.isEmpty()&&!m.awayScore.isEmpty();
+            TextView score=text(hasScore?m.homeScore+" : "+m.awayScore:"VS",hasScore?22:16,hasScore?Color.WHITE:muted,true);
+            score.setGravity(Gravity.CENTER);score.setMinWidth(dp(86));scoreRow.addView(score,new LinearLayout.LayoutParams(dp(90),-2));
+            TextView away=text(m.away,13,white,true);away.setGravity(Gravity.CENTER);scoreRow.addView(away,new LinearLayout.LayoutParams(0,-2,1));
+        }else{
+            TextView teams=text(m.title(),15,white,true);teams.setPadding(0,dp(7),0,dp(6));card.addView(teams);
+        }
+        String time=DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneId.systemDefault()).format(Instant.ofEpochMilli(m.kickoff));
+        card.addView(text("本地开赛时间  "+time,12,muted,false));
+        if(football && ("in".equals(m.state)||"post".equals(m.state))){
+            TextView info=text("in".equals(m.state)?"点击查看最新比分  ↗":"点击查看比赛结果  ↗",11,cyan,false);
+            info.setPadding(0,dp(9),0,0);card.addView(info);
+            card.setOnClickListener(v->{
+                if(m.leagueCode.isEmpty())return;
+                String url="https://www.espn.com/soccer/match/_/gameId/"+m.id;
+                startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)));
+            });
+        }
+    }
     private Button navButton(String s){Button b=new Button(this);b.setText(s);b.setTextColor(white);b.setTextSize(25);b.setPadding(0,0,0,dp(3));b.setAllCaps(false);b.setMinWidth(0);b.setMinimumWidth(0);b.setBackground(round(tileAlt,14));return b;}
     private TextView text(String s,int size,int color,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);if(bold)t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);return t;}
     private GradientDrawable round(int color,int radius){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(radius));return d;}

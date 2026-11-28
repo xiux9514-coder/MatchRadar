@@ -7,6 +7,10 @@ import org.json.JSONObject;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
+import java.time.ZonedDateTime;
+import java.time.ZoneOffset;
 import java.time.YearMonth;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
@@ -46,6 +50,16 @@ public final class FootballScheduleService {
             else {String msg="ESPN赛程 · 原始 "+unique.size()+" 场";if(!errors.isEmpty())msg+=" · 部分赛程源暂不可用";final String finalMsg=msg;List<Match> result=unique;MAIN.post(()->callback.onLoaded(result,finalMsg));}
         });
     }
+    private static long parseKickoff(String value) {
+        String v=value.trim();
+        try { return java.time.Instant.parse(v).toEpochMilli(); } catch(Exception ignored) {}
+        try { return OffsetDateTime.parse(v, DateTimeFormatter.ISO_DATE_TIME).toInstant().toEpochMilli(); } catch(Exception ignored) {}
+        try { return ZonedDateTime.parse(v, DateTimeFormatter.ISO_DATE_TIME).toInstant().toEpochMilli(); } catch(Exception ignored) {}
+        try { return LocalDateTime.parse(v, DateTimeFormatter.ISO_DATE_TIME).toInstant(ZoneOffset.UTC).toEpochMilli(); } catch(Exception ignored) {}
+        try { return LocalDate.parse(v, DateTimeFormatter.ISO_DATE).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(); } catch(Exception ignored) {}
+        throw new IllegalArgumentException("Unsupported ESPN date: "+v);
+    }
+
     private static void loadLeague(String league,String label,String month,List<Match> out)throws Exception{
         URL url=new URL("https://site.api.espn.com/apis/site/v2/sports/soccer/"+league+"/scoreboard?dates="+month+"&limit=500");
         HttpURLConnection c=(HttpURLConnection)url.openConnection();c.setRequestMethod("GET");c.setConnectTimeout(15000);c.setReadTimeout(15000);c.setRequestProperty("User-Agent","MatchRadar-Android/0.4");
@@ -57,7 +71,7 @@ public final class FootballScheduleService {
                 JSONObject e=events.optJSONObject(i);if(e==null)continue;JSONArray comps=e.optJSONArray("competitions");if(comps==null||comps.length()==0)continue;
                 JSONObject comp=comps.optJSONObject(0);JSONArray teams=comp==null?null:comp.optJSONArray("competitors");if(teams==null||teams.length()<2)continue;
                 String home="",away="";for(int j=0;j<teams.length();j++){JSONObject team=teams.optJSONObject(j);if(team==null)continue;JSONObject t=team.optJSONObject("team");String name=t==null?"未知球队":t.optString("displayName","未知球队");if("home".equals(team.optString("homeAway")))home=name;else if("away".equals(team.optString("homeAway")))away=name;}
-                String date=e.optString("date","");if(date.isEmpty())continue;long millis=java.time.Instant.parse(date).toEpochMilli();String id=e.optString("id",league+"-"+millis);
+                String date=e.optString("date","");if(date.isEmpty())continue;long millis;try{millis=parseKickoff(date);}catch(Exception badDate){continue;}String id=e.optString("id",league+"-"+millis);
                 String status="未开始";JSONObject st=e.optJSONObject("status");if(st!=null){JSONObject type=st.optJSONObject("type");if(type!=null)status=type.optString("shortDetail",type.optString("description","未开始"));}
                 out.add(new Match(id,label,home,away,status,millis));
             }

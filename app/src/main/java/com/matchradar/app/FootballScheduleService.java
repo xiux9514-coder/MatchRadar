@@ -26,7 +26,9 @@ public final class FootballScheduleService {
     public static final class Match {
         public final String id, league, home, away, status;
         public final long kickoff;
-        Match(String id,String league,String home,String away,String status,long kickoff){this.id=id;this.league=league;this.home=home;this.away=away;this.status=status;this.kickoff=kickoff;}
+        public final String homeScore, awayScore, state, leagueCode;
+        Match(String id,String league,String home,String away,String status,long kickoff){this(id,league,home,away,status,kickoff,"","","pre","");}
+        Match(String id,String league,String home,String away,String status,long kickoff,String homeScore,String awayScore,String state,String leagueCode){this.id=id;this.league=league;this.home=home;this.away=away;this.status=status;this.kickoff=kickoff;this.homeScore=homeScore;this.awayScore=awayScore;this.state=state;this.leagueCode=leagueCode;}
         public String title(){return home+" vs "+away;}
         public String detail(){return league+" · "+status;}
     }
@@ -70,10 +72,10 @@ public final class FootballScheduleService {
             for(int i=0;i<events.length();i++){
                 JSONObject e=events.optJSONObject(i);if(e==null)continue;JSONArray comps=e.optJSONArray("competitions");if(comps==null||comps.length()==0)continue;
                 JSONObject comp=comps.optJSONObject(0);JSONArray teams=comp==null?null:comp.optJSONArray("competitors");if(teams==null||teams.length()<2)continue;
-                String home="",away="";for(int j=0;j<teams.length();j++){JSONObject team=teams.optJSONObject(j);if(team==null)continue;JSONObject t=team.optJSONObject("team");String name=t==null?"未知球队":t.optString("displayName","未知球队");if("home".equals(team.optString("homeAway")))home=name;else if("away".equals(team.optString("homeAway")))away=name;}
+                String home="",away="",homeScore="",awayScore="";for(int j=0;j<teams.length();j++){JSONObject team=teams.optJSONObject(j);if(team==null)continue;JSONObject t=team.optJSONObject("team");String name=t==null?"未知球队":t.optString("displayName","未知球队");if("home".equals(team.optString("homeAway"))){home=name;homeScore=team.optString("score","");}else if("away".equals(team.optString("homeAway"))){away=name;awayScore=team.optString("score","");}}
                 String date=e.optString("date","");if(date.isEmpty())continue;long millis;try{millis=parseKickoff(date);}catch(Exception badDate){continue;}String id=e.optString("id",league+"-"+millis);
-                String status="未开始";JSONObject st=e.optJSONObject("status");if(st!=null){JSONObject type=st.optJSONObject("type");if(type!=null)status=type.optString("shortDetail",type.optString("description","未开始"));}
-                out.add(new Match(id,label,home,away,status,millis));
+                String status="未开始",state="pre";JSONObject st=e.optJSONObject("status");if(st!=null){JSONObject type=st.optJSONObject("type");if(type!=null){status=type.optString("shortDetail",type.optString("description","未开始"));state=type.optString("state","pre");}}
+                out.add(new Match(id,label,home,away,status,millis,homeScore,awayScore,state,league));
             }
         } finally {c.disconnect();}
     }

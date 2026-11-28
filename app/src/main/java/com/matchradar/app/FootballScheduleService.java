@@ -43,7 +43,7 @@ public final class FootballScheduleService {
             Set<String> ids=new HashSet<>();List<Match> unique=new ArrayList<>();
             for(Match m:all)if(ids.add(m.id))unique.add(m);
             if(unique.isEmpty()&&!errors.isEmpty())MAIN.post(()->callback.onError("赛程源暂时不可用（"+String.join("、",errors)+"），请稍后重试"));
-            else {String msg="ESPN赛程 · 原始 "+unique.size()+" 场";if(!errors.isEmpty())msg+=" · 部分赛程源暂不可用";List<Match> result=unique;MAIN.post(()->callback.onLoaded(result,msg));}
+            else {String msg="ESPN赛程 · 原始 "+unique.size()+" 场";if(!errors.isEmpty())msg+=" · 部分赛程源暂不可用";final String finalMsg=msg;List<Match> result=unique;MAIN.post(()->callback.onLoaded(result,finalMsg));}
         });
     }
     private static void loadLeague(String league,String label,String month,List<Match> out)throws Exception{

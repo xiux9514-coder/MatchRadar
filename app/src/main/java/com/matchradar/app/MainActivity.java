@@ -2,6 +2,10 @@ package com.matchradar.app;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.AlarmManager;
+import android.content.Intent;
+import android.net.Uri;
+import android.provider.Settings;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.content.pm.PackageManager;
@@ -55,6 +59,7 @@ public class MainActivity extends Activity {
         TextView section=text("赛事分类",17,white,true);section.setPadding(0,dp(23),0,dp(10));root.addView(section);
         filters=new LinearLayout(this);filters.setOrientation(LinearLayout.HORIZONTAL);root.addView(filters);
         String[] fs={"全部","英雄联盟","英超","皇马/巴萨"};for(String f:fs){TextView chip=text(f,12,white,true);chip.setGravity(Gravity.CENTER);chip.setPadding(dp(5),dp(10),dp(5),dp(10));chip.setBackground(round(f.equals(filter)?blue:tileAlt,24));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(42),1);p.setMargins(dp(2),0,dp(2),0);filters.addView(chip,p);chip.setOnClickListener(v->{filter=f;refreshFilters();renderSelected();});}
+        TextView reminderAccess=text("开启精准赛事提醒权限  ›",13,cyan,true);reminderAccess.setGravity(Gravity.CENTER);reminderAccess.setPadding(0,dp(13),0,dp(13));reminderAccess.setBackground(round(surface,13));LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,-2);rp.topMargin=dp(12);root.addView(reminderAccess,rp);reminderAccess.setOnClickListener(v->{if(Build.VERSION.SDK_INT>=31){AlarmManager am=(AlarmManager)getSystemService(ALARM_SERVICE);if(!am.canScheduleExactAlarms()){Intent intent=new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:"+getPackageName()));startActivity(intent);}else{android.widget.Toast.makeText(this,"精准提醒权限已开启，等待赛事数据接入后即可安排提醒",android.widget.Toast.LENGTH_LONG).show();}}else{android.widget.Toast.makeText(this,"当前系统支持精准提醒",android.widget.Toast.LENGTH_SHORT).show();}});
         selectedTitle=text("",18,white,true);selectedTitle.setPadding(0,dp(24),0,dp(11));root.addView(selectedTitle);
         eventList=new LinearLayout(this);eventList.setOrientation(LinearLayout.VERTICAL);root.addView(eventList);renderSelected();
         TextView note=text("赛程数据接入中 · 当前仅展示已核实内容",11,muted,false);note.setGravity(Gravity.CENTER);note.setPadding(0,dp(20),0,0);root.addView(note);

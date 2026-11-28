@@ -40,14 +40,15 @@ public final class FootballScheduleService {
             List<Match> all=new ArrayList<>(); List<String> errors=new ArrayList<>();
             YearMonth first=YearMonth.now(ZoneId.systemDefault());
             YearMonth second=first.plusMonths(1);
-            for(String[] league:new String[][]{{"eng.1","英超"},{"esp.1","西甲"}}){
-                for(YearMonth month:new YearMonth[]{first,second}){
+            YearMonth previous=first.minusMonths(1);
+            for(String[] league:new String[][]{{"eng.1","英超"},{"esp.1","西甲"},{"uefa.champions","欧冠"}}){
+                for(YearMonth month:new YearMonth[]{previous,first,second}){
                     try { loadLeague(league[0],league[1],month.format(DateTimeFormatter.ofPattern("yyyyMM")),all); }
                     catch(Exception e){errors.add(league[1]+" "+month+": "+e.getClass().getSimpleName());}
                 }
             }
             Set<String> ids=new HashSet<>();List<Match> unique=new ArrayList<>();
-            for(Match m:all)if(ids.add(m.id))unique.add(m);
+            for(Match m:all)if(ids.add(m.leagueCode+":"+m.id))unique.add(m);
             if(unique.isEmpty()&&!errors.isEmpty())MAIN.post(()->callback.onError("赛程源暂时不可用（"+String.join("、",errors)+"），请稍后重试"));
             else {String msg="ESPN赛程 · 原始 "+unique.size()+" 场";if(!errors.isEmpty())msg+=" · 部分赛程源暂不可用";final String finalMsg=msg;List<Match> result=unique;MAIN.post(()->callback.onLoaded(result,finalMsg));}
         });

@@ -1,0 +1,13 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'com.matchradar.app'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'com.matchradar.app'
+        minSdk 26
+        targetSdk 34
+        versionCode 2
+        versionName '0.2.0'
+    }
+}

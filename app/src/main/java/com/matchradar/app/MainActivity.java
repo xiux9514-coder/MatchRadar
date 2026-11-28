@@ -18,6 +18,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
 import android.widget.GridLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -40,6 +41,11 @@ public class MainActivity extends Activity {
     private TextView monthTitle, monthCaption, selectedTitle;
     private final List<FootballScheduleService.Match> footballMatches=new ArrayList<>();
     private TextView dataStatus;
+    private TextView refreshButton;
+    private boolean refreshInProgress=false;
+    private int refreshTasks=0;
+    private String footballStatus="足球赛程待同步", lolStatus="英雄联盟赛程待同步";
+    private String lastRefreshText="尚未刷新";
 
     @Override public void onCreate(Bundle state){super.onCreate(state);getWindow().setStatusBarColor(bg);getWindow().setNavigationBarColor(bg);getWindow().getDecorView().setSystemUiVisibility(0);createChannel();
         if(Build.VERSION.SDK_INT>=33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED) requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},10);
@@ -50,7 +56,7 @@ public class MainActivity extends Activity {
         LinearLayout brandBlock=new LinearLayout(this);brandBlock.setOrientation(LinearLayout.VERTICAL);header.addView(brandBlock,new LinearLayout.LayoutParams(0,-2,1));
         TextView brand=text("赛事雷达",29,white,true);brandBlock.addView(brand);
         TextView sub=text("MATCH RADAR   ·   LOL ESPORTS   ·   FOOTBALL",10,muted,false);sub.setLetterSpacing(.07f);LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-1,-2);sp.topMargin=dp(3);brandBlock.addView(sub,sp);
-        ShirohaMascotView mascot=new ShirohaMascotView(this);LinearLayout.LayoutParams mascotParams=new LinearLayout.LayoutParams(dp(66),dp(72));mascotParams.leftMargin=dp(8);header.addView(mascot,mascotParams);
+        ImageView mascot=new ImageView(this);mascot.setImageResource(R.drawable.shiroha_avatar);mascot.setScaleType(ImageView.ScaleType.FIT_CENTER);LinearLayout.LayoutParams mascotParams=new LinearLayout.LayoutParams(dp(66),dp(72));mascotParams.leftMargin=dp(8);header.addView(mascot,mascotParams);
         mascot.setOnClickListener(v->new android.app.AlertDialog.Builder(MainActivity.this).setMessage("烦色特！").setPositiveButton("好吧", (dialog,which)->dialog.dismiss()).show());
         LinearLayout monthBar=new LinearLayout(this);monthBar.setGravity(Gravity.CENTER_VERTICAL);monthBar.setPadding(0,dp(12),0,dp(8));root.addView(monthBar);
         Button prev=navButton("‹");monthBar.addView(prev,new LinearLayout.LayoutParams(dp(40),dp(40)));
@@ -69,11 +75,12 @@ public class MainActivity extends Activity {
         TextView section=text("赛事分类",17,white,true);section.setPadding(0,dp(17),0,dp(8));root.addView(section);
         filters=new LinearLayout(this);filters.setOrientation(LinearLayout.HORIZONTAL);root.addView(filters);
         String[] fs={"全部","英雄联盟","英超","皇马/巴萨"};for(String f:fs){TextView chip=text(f,12,white,true);chip.setGravity(Gravity.CENTER);chip.setPadding(dp(5),dp(10),dp(5),dp(10));chip.setBackground(round(f.equals(filter)?blue:tileAlt,24));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(42),1);p.setMargins(dp(2),0,dp(2),0);filters.addView(chip,p);chip.setOnClickListener(v->{filter=f;refreshFilters();renderSelected();});}
+        refreshButton=text("↻  刷新赛程",13,white,true);refreshButton.setGravity(Gravity.CENTER);refreshButton.setPadding(0,dp(13),0,dp(13));refreshButton.setBackground(round(tileAlt,13));LinearLayout.LayoutParams refreshParams=new LinearLayout.LayoutParams(-1,-2);refreshParams.topMargin=dp(12);root.addView(refreshButton,refreshParams);refreshButton.setOnClickListener(v->refreshAll());
         TextView reminderAccess=text("开启精准赛事提醒权限  ›",13,cyan,true);reminderAccess.setGravity(Gravity.CENTER);reminderAccess.setPadding(0,dp(13),0,dp(13));reminderAccess.setBackground(round(surface,13));LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,-2);rp.topMargin=dp(12);root.addView(reminderAccess,rp);reminderAccess.setOnClickListener(v->{if(Build.VERSION.SDK_INT>=31){AlarmManager am=(AlarmManager)getSystemService(ALARM_SERVICE);if(!am.canScheduleExactAlarms()){Intent intent=new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:"+getPackageName()));startActivity(intent);}else{android.widget.Toast.makeText(this,"精准提醒权限已开启，等待赛事数据接入后即可安排提醒",android.widget.Toast.LENGTH_LONG).show();}}else{android.widget.Toast.makeText(this,"当前系统支持精准提醒",android.widget.Toast.LENGTH_SHORT).show();}});
         selectedTitle=text("",18,white,true);selectedTitle.setPadding(0,dp(20),0,dp(10));root.addView(selectedTitle);
         eventList=new LinearLayout(this);eventList.setOrientation(LinearLayout.VERTICAL);root.addView(eventList);renderSelected();
-        dataStatus=text("正在同步英超及西甲赛程…",11,muted,false);dataStatus.setGravity(Gravity.CENTER);dataStatus.setPadding(0,dp(20),0,0);root.addView(dataStatus);
-        loadFootball();
+        dataStatus=text("正在同步赛事…",11,muted,false);dataStatus.setGravity(Gravity.CENTER);dataStatus.setPadding(0,dp(14),0,0);root.addView(dataStatus);
+        refreshAll();
     }
     private void changeMonth(int amount){month=month.plusMonths(amount);selected=month.atDay(Math.min(selected.getDayOfMonth(),month.lengthOfMonth()));renderCalendar();renderSelected();}
     private void renderCalendar(){
@@ -93,7 +100,7 @@ public class MainActivity extends Activity {
     }
     private void refreshFilters(){for(int i=0;i<filters.getChildCount();i++){TextView c=(TextView)filters.getChildAt(i);c.setBackground(round(c.getText().toString().equals(filter)?blue:tileAlt,24));}}
     private void renderSelected(){if(eventList==null)return;selectedTitle.setText(selected.format(DateTimeFormatter.ofPattern("M月d日 · EEEE",Locale.CHINA)));eventList.removeAllViews();
-        int count=0; for(FootballScheduleService.Match match:footballMatches){LocalDate matchDate=Instant.ofEpochMilli(match.kickoff).atZone(ZoneId.systemDefault()).toLocalDate();if(!matchDate.equals(selected))continue;if(!("全部".equals(filter)||("英超".equals(filter)&&"英超".equals(match.league))||("皇马/巴萨".equals(filter)&&"西甲".equals(match.league))))continue; addMatchCard(match);count++;}
+        int count=0; for(FootballScheduleService.Match match:footballMatches){LocalDate matchDate=Instant.ofEpochMilli(match.kickoff).atZone(ZoneId.systemDefault()).toLocalDate();if(!matchDate.equals(selected))continue;if(!("全部".equals(filter)||("英雄联盟".equals(filter)&&match.league.startsWith("英雄联盟"))||("英超".equals(filter)&&"英超".equals(match.league))||("皇马/巴萨".equals(filter)&&"西甲".equals(match.league))))continue; addMatchCard(match);count++;}
         if(count>0)return; List<FootballScheduleService.Match> upcoming=new ArrayList<>();long now=System.currentTimeMillis();for(FootballScheduleService.Match m:footballMatches)if(m.kickoff>=now)upcoming.add(m);java.util.Collections.sort(upcoming,(a,b)->Long.compare(a.kickoff,b.kickoff));if(!upcoming.isEmpty()){TextView upcomingTitle=text("接下来关注的比赛",13,muted,true);upcomingTitle.setPadding(0,dp(2),0,dp(9));eventList.addView(upcomingTitle);for(int i=0;i<Math.min(5,upcoming.size());i++)addMatchCard(upcoming.get(i));return;}
         LinearLayout card=new LinearLayout(this);card.setOrientation(LinearLayout.VERTICAL);card.setPadding(dp(16),dp(16),dp(16),dp(16));card.setBackground(round(surface,18));eventList.addView(card);
         LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);card.addView(row);
@@ -101,7 +108,45 @@ public class MainActivity extends Activity {
         TextView desc=text("接入可靠赛程源后，这里会显示比赛双方、赛事阶段、开赛时间、直播信息和提醒状态。",12,muted,false);desc.setLineSpacing(dp(3),1f);desc.setPadding(0,dp(9),0,0);card.addView(desc);
         TextView local=text("当前分类："+filter,11,cyan,false);local.setPadding(0,dp(12),0,0);card.addView(local);
     }
-    private void loadFootball(){dataStatus.setText("正在连接赛程源…");FootballScheduleService.load(new FootballScheduleService.Callback(){public void onLoaded(List<FootballScheduleService.Match> matches,String source){footballMatches.clear();for(FootballScheduleService.Match m:matches){if(isTargetClub(m)){footballMatches.add(m);MatchReminderScheduler.schedule(MainActivity.this,m.id,m.title(),m.detail(),m.kickoff);}}dataStatus.setText(source+" · 找到 "+footballMatches.size()+" 场关注球队比赛");renderSelected();renderCalendar();}public void onError(String message){dataStatus.setText(message+" · 可重新打开应用重试");}});}
+    private void refreshAll(){
+        if(refreshInProgress){android.widget.Toast.makeText(this,"正在刷新，请稍候",android.widget.Toast.LENGTH_SHORT).show();return;}
+        refreshInProgress=true;refreshTasks=2;
+        if(refreshButton!=null){refreshButton.setText("⟳  正在刷新…");refreshButton.setAlpha(.65f);}
+        footballStatus="正在同步英超/西甲…";lolStatus="正在同步英雄联盟…";updateDataStatus();
+        loadFootballData();loadLolSchedule();
+    }
+    private void updateDataStatus(){if(dataStatus!=null)dataStatus.setText(footballStatus+"  ·  "+lolStatus+"\n"+lastRefreshText);}
+    private void finishRefreshTask(){
+        refreshTasks--;
+        if(refreshTasks<=0){
+            refreshInProgress=false;lastRefreshText="最近刷新："+java.time.LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm"));
+            if(refreshButton!=null){refreshButton.setText("↻  刷新赛程");refreshButton.setAlpha(1f);}
+            updateDataStatus();renderSelected();renderCalendar();
+        }else updateDataStatus();
+    }
+    private void loadFootballData(){
+        FootballScheduleService.load(new FootballScheduleService.Callback(){
+            public void onLoaded(List<FootballScheduleService.Match> matches,String source){
+                footballMatches.removeIf(m->!m.league.startsWith("英雄联盟"));int added=0;
+                for(FootballScheduleService.Match m:matches)if(isTargetClub(m)){
+                    footballMatches.add(m);added++;
+                    if(m.kickoff>=System.currentTimeMillis())MatchReminderScheduler.schedule(MainActivity.this,m.id,m.title(),m.detail(),m.kickoff);
+                }
+                footballStatus=source+" · 关注球队 "+added+" 场";finishRefreshTask();
+            }
+            public void onError(String message){footballStatus=message;finishRefreshTask();}
+        });
+    }
+    private void loadLolSchedule(){
+        LolScheduleService.load(new LolScheduleService.Callback(){
+            public void onLoaded(List<FootballScheduleService.Match> matches,String source){
+                footballMatches.removeIf(m->m.league.startsWith("英雄联盟"));footballMatches.addAll(matches);
+                for(FootballScheduleService.Match m:matches)if(m.kickoff>=System.currentTimeMillis())MatchReminderScheduler.schedule(MainActivity.this,m.id,m.title(),m.detail(),m.kickoff);
+                lolStatus=source+" · "+matches.size()+" 场";finishRefreshTask();
+            }
+            public void onError(String message){lolStatus=message;finishRefreshTask();}
+        });
+    }
     private boolean hasMatchOn(LocalDate date){for(FootballScheduleService.Match m:footballMatches)if(Instant.ofEpochMilli(m.kickoff).atZone(ZoneId.systemDefault()).toLocalDate().equals(date))return true;return false;}
     private boolean isTargetClub(FootballScheduleService.Match m){String all=(m.home+" "+m.away).toLowerCase(Locale.ROOT);if("英超".equals(m.league)){String[] clubs={"arsenal","chelsea","liverpool","manchester city","man city","manchester united","man united","tottenham","spurs"};for(String club:clubs)if(all.contains(club))return true;return false;}return all.contains("real madrid")||all.contains("barcelona");}
     private void addMatchCard(FootballScheduleService.Match m){LinearLayout card=new LinearLayout(this);card.setOrientation(LinearLayout.VERTICAL);card.setPadding(dp(15),dp(13),dp(15),dp(13));card.setBackground(round(surface,16));LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2);cp.bottomMargin=dp(9);eventList.addView(card,cp);TextView league=text(m.league+"  ·  "+m.status,11,cyan,true);card.addView(league);TextView teams=text(m.title(),15,white,true);teams.setPadding(0,dp(7),0,dp(6));card.addView(teams);String time=DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneId.systemDefault()).format(Instant.ofEpochMilli(m.kickoff));card.addView(text("本地开赛时间  "+time,12,muted,false));}

@@ -186,13 +186,40 @@ public class MainActivity extends Activity {
         }
         String time=DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneId.systemDefault()).format(Instant.ofEpochMilli(m.kickoff));
         card.addView(text("本地开赛时间  "+time,12,muted,false));
-        if(football && ("in".equals(m.state)||"post".equals(m.state))){
-            TextView info=text("in".equals(m.state)?"点击查看最新比分  ↗":"点击查看比赛结果  ↗",11,cyan,false);
-            info.setPadding(0,dp(9),0,0);card.addView(info);
+        if(football){
+            TextView info=text("点击展开进球 / 助攻记录  ▾",12,cyan,true);
+            info.setPadding(0,dp(10),0,dp(4));card.addView(info);
+            LinearLayout details=new LinearLayout(this);details.setOrientation(LinearLayout.VERTICAL);
+            details.setVisibility(View.GONE);card.addView(details);
+            final boolean[] loaded={false};
             card.setOnClickListener(v->{
-                if(m.leagueCode.isEmpty())return;
-                String url="https://www.espn.com/soccer/match/_/gameId/"+m.id;
-                startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)));
+                if(details.getVisibility()==View.VISIBLE){details.setVisibility(View.GONE);info.setText("点击展开进球 / 助攻记录  ▾");return;}
+                details.setVisibility(View.VISIBLE);info.setText("收起比赛记录  ▴");
+                if(loaded[0])return;
+                details.removeAllViews();
+                TextView waiting=text("正在获取比赛事件…",12,muted,false);waiting.setPadding(0,dp(12),0,dp(4));details.addView(waiting);
+                FootballEventService.load(m.leagueCode,m.id,new FootballEventService.Callback(){
+                    @Override public void onLoaded(java.util.List<FootballEventService.Event> events,String message){
+                        if(isFinishing()||isDestroyed())return;
+                        details.removeAllViews();loaded[0]=true;
+                        if(events.isEmpty()){TextView empty=text(message,12,muted,false);empty.setPadding(0,dp(12),0,dp(4));details.addView(empty);return;}
+                        for(FootballEventService.Event e:events){
+                            LinearLayout eventRow=new LinearLayout(MainActivity.this);eventRow.setOrientation(LinearLayout.VERTICAL);
+                            eventRow.setPadding(dp(9),dp(10),dp(9),dp(10));
+                            LinearLayout.LayoutParams ep=new LinearLayout.LayoutParams(-1,-2);ep.topMargin=dp(5);details.addView(eventRow,ep);
+                            eventRow.setBackground(round(tileAlt,10));
+                            eventRow.addView(text(e.minute+"  ⚽  "+e.scorer,13,white,true));
+                            if(!e.assist.isEmpty())eventRow.addView(text("助攻："+e.assist,11,cyan,false));
+                            if(!e.team.isEmpty())eventRow.addView(text(e.team,10,muted,false));
+                        }
+                    }
+                    @Override public void onError(String error){
+                        if(isFinishing()||isDestroyed())return;
+                        details.removeAllViews();
+                        TextView fail=text(error+"  ·  点击收起后可重新展开重试",12,muted,false);
+                        fail.setPadding(0,dp(12),0,dp(4));details.addView(fail);
+                    }
+                });
             });
         }
     }

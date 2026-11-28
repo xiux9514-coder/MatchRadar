@@ -1,5 +1,4 @@
 package com.matchradar.app;
-
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Color;
@@ -8,36 +7,38 @@ import android.graphics.Path;
 import android.graphics.RectF;
 import android.view.View;
 
-/** A tiny original chibi mascot inspired by Shiroha's silver-haired, blue-accented look. */
+/** Chibi Shiroha based on the user's reference: long silver hair, vivid blue eyes,
+ * dark twin hairpins, a pink back ribbon, pale summer dress and watermelon ice pop. */
 public final class ShirohaMascotView extends View {
-    private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-    public ShirohaMascotView(Context context) { super(context); setLayerType(View.LAYER_TYPE_SOFTWARE, null); setContentDescription("鸣濑白羽 Q版头像，点击查看"); }
-    private int dp(float v) { return (int)(v * getResources().getDisplayMetrics().density + .5f); }
-    private void fill(Canvas c,int color) { p.setColor(color); p.setStyle(Paint.Style.FILL); p.setStrokeWidth(dp(1)); }
-    @Override protected void onDraw(Canvas canvas) {
-        super.onDraw(canvas);
-        canvas.save(); canvas.scale(getWidth()/dp(80f),getHeight()/dp(88f));
-        // soft halo
-        fill(canvas,0x223E9FEF); canvas.drawCircle(40,43,36,p);
-        // hair silhouette
-        fill(canvas,0xFFE9F3FF); canvas.drawOval(new RectF(12,7,68,72),p);
-        Path locks=new Path(); locks.moveTo(17,31);locks.quadTo(3,43,13,63);locks.quadTo(20,57,22,48);locks.lineTo(26,72);locks.quadTo(40,80,54,71);locks.lineTo(59,48);locks.quadTo(66,62,70,62);locks.quadTo(78,37,63,23);locks.close();canvas.drawPath(locks,p);
-        // face
-        fill(canvas,0xFFFFE8E8); canvas.drawOval(new RectF(20,20,60,61),p);
-        // bangs
-        fill(canvas,0xFFF8FCFF); Path bangs=new Path();bangs.moveTo(15,34);bangs.quadTo(12,5,41,9);bangs.quadTo(67,7,66,35);bangs.quadTo(54,27,48,19);bangs.quadTo(42,34,37,38);bangs.quadTo(34,28,30,24);bangs.quadTo(25,34,15,34);canvas.drawPath(bangs,p);
-        // eyes
-        fill(canvas,0xFF647DB5);canvas.drawOval(new RectF(27,39,34,49),p);canvas.drawOval(new RectF(46,39,53,49),p);
-        fill(canvas,Color.WHITE);canvas.drawCircle(30,41,1.5f,p);canvas.drawCircle(49,41,1.5f,p);
-        // blush and mouth
-        fill(canvas,0xFFFFA9B8);canvas.drawOval(new RectF(22,49,29,52),p);canvas.drawOval(new RectF(51,49,58,52),p);
-        p.setColor(0xFF9B6178);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(1.4f);canvas.drawArc(new RectF(37,48,44,55),15,150,false,p);p.setStyle(Paint.Style.FILL);
-        // blue ribbon on right
-        fill(canvas,0xFF6FA9E8);Path bow=new Path();bow.moveTo(58,15);bow.lineTo(69,9);bow.lineTo(67,23);bow.close();canvas.drawPath(bow,p);bow.reset();bow.moveTo(58,15);bow.lineTo(70,27);bow.lineTo(57,28);bow.close();canvas.drawPath(bow,p);canvas.drawCircle(59,20,3,p);
-        // tiny shoulders / sailor collar
-        fill(canvas,0xFFB8D9F8);canvas.drawRoundRect(new RectF(23,65,57,87),new RectF(8,8,8,8),p);
-        fill(canvas,0xFFFFFFFF);Path collar=new Path();collar.moveTo(31,65);collar.lineTo(40,77);collar.lineTo(49,65);collar.lineTo(44,85);collar.lineTo(36,85);collar.close();canvas.drawPath(collar,p);
-        fill(canvas,0xFF6FA9E8);canvas.drawCircle(40,78,3,p);
-        canvas.restore();
+    private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+    public ShirohaMascotView(Context c){super(c);setContentDescription("鸣濑白羽 Q版头像，点击查看");}
+    private void fill(int color){p.setColor(color);p.setStyle(Paint.Style.FILL);}
+    @Override protected void onDraw(Canvas c){
+        super.onDraw(c);c.save();c.scale(getWidth()/80f,getHeight()/88f);
+        // flowing silver hair behind her
+        fill(0xFFE4EAF2);c.drawOval(new RectF(8,5,72,78),p);
+        Path h=new Path();h.moveTo(18,25);h.cubicTo(2,40,5,69,10,84);h.cubicTo(20,75,22,55,24,42);h.close();c.drawPath(h,p);
+        h.reset();h.moveTo(60,24);h.cubicTo(78,40,75,70,69,84);h.cubicTo(60,73,58,54,56,42);h.close();c.drawPath(h,p);
+        // soft pink ribbon behind the right side
+        h.reset();h.moveTo(62,17);h.lineTo(76,10);h.lineTo(72,27);h.close();fill(0xFFE9AAB8);c.drawPath(h,p);
+        h.reset();h.moveTo(62,19);h.lineTo(76,32);h.lineTo(62,29);h.close();fill(0xFFF3C1C9);c.drawPath(h,p);
+        // face and silver fringe
+        fill(0xFFFFE5D9);c.drawOval(new RectF(19,18,61,62),p);
+        fill(0xFFF5F7FA);h.reset();h.moveTo(13,38);h.cubicTo(8,9,27,3,43,5);h.cubicTo(67,4,72,20,66,40);h.cubicTo(57,33,55,22,51,18);h.cubicTo(46,31,43,38,39,41);h.cubicTo(36,29,34,24,31,21);h.cubicTo(25,32,21,37,13,38);h.close();c.drawPath(h,p);
+        // long side locks
+        fill(0xFFD5DDE8);h.reset();h.moveTo(17,30);h.cubicTo(7,47,13,69,22,79);h.cubicTo(18,59,22,48,24,40);h.close();c.drawPath(h,p);
+        h.reset();h.moveTo(62,30);h.cubicTo(75,48,68,70,59,80);h.cubicTo(64,59,58,47,56,39);h.close();c.drawPath(h,p);
+        // bright blue eyes and highlights
+        fill(0xFF2477D5);c.drawOval(new RectF(27,38,36,51),p);c.drawOval(new RectF(46,38,55,51),p);
+        fill(0xFF72D5FF);c.drawOval(new RectF(29,40,34,48),p);c.drawOval(new RectF(48,40,53,48),p);
+        fill(Color.WHITE);c.drawCircle(31,41,2,p);c.drawCircle(50,41,2,p);
+        fill(0xFFFFA9B6);c.drawOval(new RectF(21,51,29,54),p);c.drawOval(new RectF(53,51,61,54),p);
+        // two dark hairpins at the right temple
+        fill(0xFF566273);c.drawRoundRect(new RectF(56,32,65,34),1,1,p);c.drawRoundRect(new RectF(57,36,65,38),1,1,p);
+        // pale blue summer dress
+        fill(0xFFEAF4FB);h.reset();h.moveTo(28,63);h.lineTo(52,63);h.cubicTo(57,71,63,78,66,88);h.lineTo(14,88);h.cubicTo(20,76,25,68,28,63);h.close();c.drawPath(h,p);
+        // watermelon ice pop beside her cheek
+        c.save();c.rotate(24,13,48);fill(0xFFB98254);c.drawRoundRect(new RectF(10,49,13,64),2,2,p);fill(0xFFE94F68);c.drawRoundRect(new RectF(4,31,19,52),6,6,p);fill(0xFF72B95C);c.drawRect(new RectF(4,48,19,52),p);fill(0xFF28384B);c.drawCircle(8,39,0.8f,p);c.drawCircle(14,43,0.8f,p);c.restore();
+        c.restore();
     }
 }

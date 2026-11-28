@@ -108,7 +108,7 @@ public class MainActivity extends Activity {
             n.setGravity(Gravity.CENTER);cell.addView(n);
             View marker=new View(this);marker.setBackground(round(hasMatchOn(date)?cyan:(isToday?Color.rgb(52,190,205):(isSelected?Color.WHITE:tile)),8));
             LinearLayout.LayoutParams mp=new LinearLayout.LayoutParams(dp(5),dp(5));mp.topMargin=dp(5);cell.addView(marker,mp);
-            cell.setOnClickListener(v->{selected=date;month=YearMonth.from(date);renderCalendar();renderSelected();});
+            cell.setOnTouchListener(new View.OnTouchListener(){float x,y;@Override public boolean onTouch(View v,android.view.MotionEvent e){if(e.getAction()==android.view.MotionEvent.ACTION_DOWN){x=e.getRawX();y=e.getRawY();return true;}if(e.getAction()==android.view.MotionEvent.ACTION_UP){float dx=e.getRawX()-x,dy=e.getRawY()-y;if(Math.abs(dx)>dp(38)&&Math.abs(dx)>Math.abs(dy)){changeWeek(dx<0?1:-1);}else if(Math.abs(dx)<dp(15)&&Math.abs(dy)<dp(15)){selected=date;month=YearMonth.from(date);renderCalendar();renderSelected();}return true;}return true;}});
             GridLayout.LayoutParams p=new GridLayout.LayoutParams();p.width=0;p.height=dp(56);
             p.columnSpec=GridLayout.spec(i,1f);p.setMargins(dp(1),dp(1),dp(1),dp(1));calendar.addView(cell,p);
         }
